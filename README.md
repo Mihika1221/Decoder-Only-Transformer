@@ -8,7 +8,7 @@ A small, end-to-end decoder-only Transformer built with PyTorch. The project cov
 - **Core components:** causal self-attention, RoPE positional embeddings, RMSNorm, SwiGLU MLP blocks, and tied token embeddings/output weights.
 - **Tokenizer:** byte-level BPE with an 8,192-token vocabulary.
 - **Data pipeline:** streaming TinyStories preparation and memory-mapped token datasets.
-- **Generation:** greedy decoding and temperature/top-k sampling.
+- **Generation:** greedy decoding, temperature/top-k sampling, and optional key/value (KV) caching to avoid recomputing earlier tokens.
 - **Training:** AdamW with linear warmup and cosine learning-rate decay; CUDA is used when available.
 
 The implementation keeps the model and training steps visible as ordinary PyTorch code, so each part can be inspected and modified.
@@ -58,7 +58,7 @@ Generate text from the trained checkpoint:
 python scripts/generate.py
 ```
 
-Prepared datasets and model checkpoints are written under `artifacts/data/` and `outputs/checkpoints/`; these generated files are excluded from Git. The repository includes the tokenizer and training plots, but not the dataset or model checkpoint.
+Generation uses a KV cache by default and rebuilds it when the context window is full. Pass `use_cache=False` to `generate` to compare against uncached decoding. Prepared datasets and model checkpoints are written under `artifacts/data/` and `outputs/checkpoints/`; these generated files are excluded from Git. The repository includes the tokenizer and training plots, but not the dataset or model checkpoint.
 
 ## Repository layout
 

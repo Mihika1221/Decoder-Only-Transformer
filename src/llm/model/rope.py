@@ -23,36 +23,31 @@ class RotaryEmbedding(nn.Module):
                 / head_dim
             )
         )
-
-        positions = torch.arange(
-            max_seq_len,
-            dtype=torch.float32,
-        )
-
+        positions = torch.arange(max_seq_len, dtype=torch.float32)
         freqs = torch.outer(positions, inv_freq)
+        self.register_buffer("cos", freqs.cos(), persistent=False)
+        self.register_buffer("sin", freqs.sin(), persistent=False)
 
-        cos = freqs.cos()
-        sin = freqs.sin()
-
-        self.register_buffer("cos", cos, persistent=False)
-        self.register_buffer("sin", sin, persistent=False)
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def forward(
+        self,
+        x: torch.Tensor,
+        position_offset: int = 0,
+    ) -> torch.Tensor:
         seq_len = x.size(-2)
+        end_pos = position_offset + seq_len
+        if position_offset < 0 or end_pos > self.cos.size(0):
+            raise ValueError("RoPE position exceeds maximum sequence length.")
 
-        cos = self.cos[:seq_len].to(dtype=x.dtype)
-        sin = self.sin[:seq_len].to(dtype=x.dtype)
-
+        cos = self.cos[position_offset:end_pos].to(dtype=x.dtype)
+        sin = self.sin[position_offset:end_pos].to(dtype=x.dtype)
         cos = cos.unsqueeze(0).unsqueeze(0)
         sin = sin.unsqueeze(0).unsqueeze(0)
 
         x_even = x[..., 0::2]
         x_odd = x[..., 1::2]
-
         rotated_even = x_even * cos - x_odd * sin
         rotated_odd = x_even * sin + x_odd * cos
 
         return torch.stack(
-            (rotated_even, rotated_odd),
-            dim=-1,
+            (rotated_even, rotated_odd), dim=-1
         ).flatten(-2)
